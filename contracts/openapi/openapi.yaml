@@ -1,0 +1,2450 @@
+openapi: 3.1.0
+info:
+  title: Ijaz & Co Business API
+  version: 1.0.0
+  description: Canonical API contract for the Ijaz & Co storefront, operations, POS, and credit workflow.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+  - browserSession: []
+tags:
+  - name: Health
+  - name: Catalog
+  - name: Inventory
+  - name: Customers
+  - name: Uploads
+  - name: Orders
+  - name: POS
+  - name: Credit
+  - name: Suppliers
+  - name: Sync
+  - name: Authentication
+  - name: Administration
+paths:
+  /api/auth/csrf:
+    get:
+      operationId: csrfToken
+      summary: Initialize browser CSRF protection
+      responses:
+        '200':
+          description: CSRF token and cookie initialized. Do not cache.
+  /api/auth/logout:
+    post:
+      operationId: logout
+      summary: End the current browser session
+      description: Requires a CSRF header. Clears the server-side session.
+      responses:
+        '200':
+          description: Browser session ended.
+  /api/health:
+    get:
+      operationId: getHealth
+      tags: [Health]
+      summary: Report API and essential dependency health
+      security: []
+      responses:
+        '200':
+          description: The API is healthy or degraded but available.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/products:
+    get:
+      operationId: listProducts
+      tags: [Catalog]
+      summary: List catalog products with retail and wholesale prices
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/UnitQuery'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: A page of catalog products.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    post:
+      operationId: createProduct
+      tags: [Catalog]
+      summary: Create a catalog product and opening stock record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductRequest'
+      responses:
+        '201':
+          description: The product and inventory row were created atomically.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [product, inventory]
+                properties:
+                  product:
+                    $ref: '#/components/schemas/Product'
+                  inventory:
+                    type: object
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/products/lookup:
+    get:
+      operationId: lookupProductByCode
+      tags: [Catalog]
+      summary: Resolve an exact SKU or barcode for staff point-of-sale use
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+      responses:
+        '200':
+          description: The exact matching active product.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [product]
+                properties:
+                  product:
+                    $ref: '#/components/schemas/Product'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/products/{productId}:
+    get:
+      operationId: getProduct
+      tags: [Catalog]
+      summary: Read product, unit, barcode, and price details
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: The requested product.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [product]
+                properties:
+                  product:
+                    $ref: '#/components/schemas/Product'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: updateProduct
+      tags: [Catalog]
+      summary: Update product details and audited stock (owner or inventory role)
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductRequest'
+      responses:
+        '200':
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  product:
+                    $ref: '#/components/schemas/Product'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteProduct
+      tags: [Catalog]
+      summary: Remove product from active catalog while retaining history
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Product deactivated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+  /api/inventory:
+    get:
+      operationId: listInventory
+      tags: [Inventory]
+      summary: Search inventory by SKU, barcode, or unit
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/SkuQuery'
+        - $ref: '#/components/parameters/BarcodeQuery'
+        - $ref: '#/components/parameters/UnitQuery'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: A page of inventory items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/inventory/{productId}:
+    patch:
+      operationId: adjustInventory
+      tags: [Inventory]
+      summary: Record a stock adjustment with an audit reason
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentRequest'
+      responses:
+        '200':
+          description: The adjusted item and its audit record.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, adjustment]
+                properties:
+                  item:
+                    $ref: '#/components/schemas/InventoryItem'
+                  adjustment:
+                    $ref: '#/components/schemas/InventoryAdjustment'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/customers:
+    get:
+      operationId: listCustomers
+      tags: [Customers]
+      summary: Search customers for authorized staff workflows
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: A page of customer profiles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Customer'
+                  nextCursor:
+                    type: [string, 'null']
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      operationId: createCustomer
+      tags: [Customers]
+      summary: Create a customer profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCustomerRequest'
+      responses:
+        '201':
+          description: The created customer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [customer]
+                properties:
+                  customer:
+                    $ref: '#/components/schemas/Customer'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/customers/{customerId}/wholesale-review:
+    post:
+      operationId: submitWholesaleReview
+      tags: [Customers]
+      summary: Submit wholesale verification evidence for review
+      parameters:
+        - $ref: '#/components/parameters/CustomerId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WholesaleReviewRequest'
+      responses:
+        '202':
+          description: The review was accepted for processing.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [review]
+                properties:
+                  review:
+                    $ref: '#/components/schemas/WholesaleReview'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/uploads:
+    post:
+      operationId: createUpload
+      tags: [Uploads]
+      summary: Store CNIC or payment evidence and return its reference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUploadRequest'
+      responses:
+        '201':
+          description: The evidence reference was created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fileId, status]
+                properties:
+                  fileId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum: [pending, stored]
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/orders:
+    post:
+      operationId: createOrder
+      tags: [Orders]
+      summary: Place an online order with stock-safe allocation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '201':
+          description: The created order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [order]
+                properties:
+                  order:
+                    $ref: '#/components/schemas/Order'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/orders/{orderId}:
+    get:
+      operationId: getOrder
+      tags: [Orders]
+      summary: Read order and payment status
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: The requested order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [order]
+                properties:
+                  order:
+                    $ref: '#/components/schemas/Order'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/pos/sales:
+    post:
+      operationId: createPosSale
+      tags: [POS]
+      summary: Record a counter sale with fractional item quantities
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePosSaleRequest'
+      responses:
+        '201':
+          description: The sale and printable receipt.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sale, receipt]
+                properties:
+                  sale:
+                    $ref: '#/components/schemas/Sale'
+                  receipt:
+                    $ref: '#/components/schemas/Receipt'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/pos/sales/recent:
+    get:
+      operationId: listRecentSales
+      tags: [POS]
+      summary: List recent counter sales for authorized staff
+      parameters:
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Recent sales.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                  nextCursor:
+                    type: [string, 'null']
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/credit/accounts/{accountId}/statement:
+    get:
+      operationId: creditStatement
+      tags: [Credit]
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Customer ledger totals, reconciliation and latest 100 entries with running balances.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditStatement'
+  /api/credit/accounts:
+    get:
+      operationId: listCreditAccounts
+      tags: [Credit]
+      summary: List credit balances, limits, and due status
+      parameters:
+        - $ref: '#/components/parameters/CreditStatusQuery'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: A page of credit accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAccountPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/credit/payments:
+    get:
+      operationId: listCreditPayments
+      tags: [Credit]
+      summary: List recorded credit payments for authorized staff
+      parameters:
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Credit payment history.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreditPayment'
+                  nextCursor:
+                    type: [string, 'null']
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/credit/accounts/{accountId}/payments:
+    post:
+      operationId: recordCreditPayment
+      tags: [Credit]
+      summary: Record a payment and its immutable ledger entry
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordCreditPaymentRequest'
+      responses:
+        '201':
+          description: The payment and updated balance.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [payment, balance]
+                properties:
+                  payment:
+                    $ref: '#/components/schemas/CreditPayment'
+                  balance:
+                    $ref: '#/components/schemas/Money'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/credit/limit-requests:
+    post:
+      operationId: requestCreditLimit
+      tags: [Credit]
+      summary: Submit a credit-limit request with evidence references
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditLimitRequest'
+      responses:
+        '202':
+          description: The credit-limit request was accepted for review.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request]
+                properties:
+                  request:
+                    $ref: '#/components/schemas/CreditLimitRequestRecord'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/credit/recovery-exports:
+    get:
+      operationId: listRecoveryExports
+      tags: [Credit]
+      summary: List auditable recovery summaries available for review
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending_review, reviewed, exported]
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: Recovery summaries available for authorized review.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RecoveryExport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/suppliers:
+    get:
+      operationId: listSuppliers
+      tags: [Suppliers]
+      summary: List supplier accounts and current payable balances
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: A page of active suppliers and outstanding balances.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, nextCursor]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Supplier'
+                  nextCursor:
+                    type: [string, 'null']
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    post:
+      operationId: createSupplier
+      tags: [Suppliers]
+      summary: Create a supplier account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                phone:
+                  type: string
+                  maxLength: 32
+                address:
+                  type: string
+                  maxLength: 300
+      responses:
+        '201':
+          description: The supplier account was created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [supplier]
+                properties:
+                  supplier:
+                    $ref: '#/components/schemas/Supplier'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/suppliers/{supplierId}/ledger:
+    get:
+      operationId: supplierLedger
+      tags: [Suppliers]
+      summary: Read a supplier's purchase and payment history
+      parameters:
+        - $ref: '#/components/parameters/SupplierId'
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: Supplier account and the most recent append-only entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [supplier, entries]
+                properties:
+                  supplier:
+                    $ref: '#/components/schemas/Supplier'
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [entryId, type, reference, amount, method, createdAt]
+                      properties:
+                        entryId:
+                          type: string
+                          format: uuid
+                        type:
+                          type: string
+                          enum: [purchase, payment]
+                        reference:
+                          type: string
+                        amount:
+                          type: string
+                          description: Positive purchase or negative payment, formatted to two decimal places.
+                        method:
+                          type: [string, 'null']
+                          enum: [cash, bank, jazzcash, null]
+                        createdAt:
+                          type: string
+                          format: date-time
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/suppliers/{supplierId}/purchases:
+    post:
+      operationId: receiveSupplierPurchase
+      tags: [Suppliers]
+      summary: Receive a supplier invoice and add its quantities to stock atomically
+      parameters:
+        - $ref: '#/components/parameters/SupplierId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [invoiceReference, items]
+              properties:
+                invoiceReference:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [productId, quantity, unitCost]
+                    properties:
+                      productId:
+                        type: string
+                        format: uuid
+                      quantity:
+                        type: number
+                        exclusiveMinimum: 0
+                        multipleOf: 0.0001
+                      unitCost:
+                        type: number
+                        exclusiveMinimum: 0
+      responses:
+        '201':
+          description: Invoice, stock changes, and audit records were committed atomically.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [purchase, supplier]
+                properties:
+                  purchase:
+                    type: object
+                    required: [purchaseId, invoiceReference, totalAmount]
+                    properties:
+                      purchaseId:
+                        type: string
+                        format: uuid
+                      invoiceReference:
+                        type: string
+                      totalAmount:
+                        type: string
+                  supplier:
+                    $ref: '#/components/schemas/Supplier'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/suppliers/{supplierId}/payments:
+    post:
+      operationId: recordSupplierPayment
+      tags: [Suppliers]
+      summary: Record a confirmed cash disbursement against supplier payables
+      description: This endpoint records cash already handed to the supplier. It does not transfer money. Electronic methods return 503 until verification is configured.
+      parameters:
+        - $ref: '#/components/parameters/SupplierId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount, method, reference]
+              properties:
+                amount:
+                  type: number
+                  exclusiveMinimum: 0
+                method:
+                  type: string
+                  enum: [cash, bank, jazzcash]
+                reference:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+      responses:
+        '201':
+          description: Supplier payment was recorded and payable balance updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [payment, supplier]
+                properties:
+                  payment:
+                    type: object
+                    required: [paymentId, amount, method, reference, createdAt]
+                    properties:
+                      paymentId:
+                        type: string
+                        format: uuid
+                      amount:
+                        type: string
+                      method:
+                        type: string
+                      reference:
+                        type: string
+                      createdAt:
+                        type: string
+                        format: date-time
+                  supplier:
+                    $ref: '#/components/schemas/Supplier'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/sync/operations:
+    post:
+      operationId: submitSyncOperations
+      tags: [Sync]
+      summary: Submit queued offline POS operations for authoritative validation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncOperationsRequest'
+      responses:
+        '200':
+          description: All submitted operations were processed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncOperationsResponse'
+        '207':
+          description: The batch contains a mix of accepted and rejected operations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncOperationsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/sync/changes:
+    get:
+      operationId: getSyncChanges
+      tags: [Sync]
+      summary: Pull changes since a server cursor for local PWA refresh
+      parameters:
+        - name: cursor
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+      responses:
+        '200':
+          description: Changes and the next synchronization cursor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncChangesResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/auth/register:
+    post:
+      operationId: register
+      tags: [Authentication]
+      summary: Register an application user
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: The customer account and session were created; an email verification code was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/auth/login:
+    post:
+      operationId: login
+      tags: [Authentication]
+      summary: Authenticate an application user with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: An authenticated session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [Authentication]
+      summary: Return the current authenticated application user
+      responses:
+        '200':
+          description: The authenticated user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/CurrentUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/auth/contacts:
+    post:
+      operationId: updateContacts
+      tags: [Authentication]
+      summary: Update the authenticated user's name, email, and phone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactUpdateRequest'
+      responses:
+        '200':
+          description: Updated contact details and verification status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/CurrentUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/auth/email-verification/request:
+    post:
+      operationId: requestEmailVerification
+      tags: [Authentication]
+      summary: Send a one-time email verification code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+      responses:
+        '200':
+          description: Verification message queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/auth/email-verification/confirm:
+    post:
+      operationId: confirmEmailVerification
+      tags: [Authentication]
+      summary: Verify the authenticated user's email using a one-time code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationCodeRequest'
+      responses:
+        '200':
+          description: Updated user with verified email status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/CurrentUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/auth/phone-verification/request:
+    post:
+      operationId: requestPhoneVerification
+      tags: [Authentication]
+      summary: Send a one-time phone verification code by SMS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyRequest'
+      responses:
+        '200':
+          description: Verification message queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/auth/phone-verification/confirm:
+    post:
+      operationId: confirmPhoneVerification
+      tags: [Authentication]
+      summary: Verify the authenticated user's phone using a one-time code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationCodeRequest'
+      responses:
+        '200':
+          description: Updated user with verified phone status.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/CurrentUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/auth/password-reset/request:
+    post:
+      operationId: requestPasswordReset
+      tags: [Authentication]
+      summary: Send a password reset code to a verified email or registered phone if one matches
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+      responses:
+        '200':
+          description: Generic response that does not disclose account existence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/auth/password-reset/confirm:
+    post:
+      operationId: confirmPasswordReset
+      tags: [Authentication]
+      summary: Set a new password using a one-time code sent to verified email or registered phone
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+      responses:
+        '200':
+          description: Password reset completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/admin/users:
+    get:
+      operationId: listStaffUsers
+      tags: [Administration]
+      summary: List all accounts for super-admin-only access management
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/CursorQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+      responses:
+        '200':
+          description: All accounts including customers, employees, inactive users and super-admins.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  nextCursor:
+                    type: [string, "null"]
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StaffUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createStaffUser
+      tags: [Administration]
+      summary: Provision an employee account with a restricted job role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, phone, phoneCountry, email, password, role]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 160
+                phone:
+                  type: string
+                  minLength: 8
+                  maxLength: 32
+                phoneCountry:
+                  type: string
+                  pattern: '^[A-Z]{2}$'
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                  format: password
+                role:
+                  type: string
+                  enum: [cashier, inventory, procurement, accountant]
+      responses:
+        '201':
+          description: Employee account created and email verification code sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/StaffUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/admin/users/{userId}:
+    patch:
+      operationId: updateStaffUser
+      tags: [Administration]
+      summary: Update user details and restricted employee access
+      description: Contact and access changes require the acting super-admin password, revoke sessions, and are audited. Contact changes clear verification. Customers and employees may be assigned operational roles; super-admin privileges are managed separately.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 160
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                phone:
+                  type: string
+                  minLength: 8
+                  maxLength: 32
+                phoneCountry:
+                  type: string
+                  pattern: '^[A-Z]{2}$'
+                adminPassword:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  maxLength: 128
+                reason:
+                  type: string
+                  maxLength: 300
+                role:
+                  type: string
+                  enum: [cashier, inventory, procurement, accountant, customer]
+                isActive:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated employee account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/StaffUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      operationId: deactivateStaffUser
+      tags: [Administration]
+      summary: Deactivate an employee account without deleting its audit history
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [adminPassword]
+              properties:
+                adminPassword:
+                  type: string
+                  format: password
+                  writeOnly: true
+                reason:
+                  type: string
+                  maxLength: 300
+      responses:
+        '200':
+          description: Deactivated employee account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: '#/components/schemas/StaffUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    browserSession:
+      type: apiKey
+      in: cookie
+      name: sessionid
+      description: HttpOnly server session. Unsafe browser requests also require X-CSRFToken.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SupplierId:
+      name: supplierId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CustomerId:
+      name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    OrderId:
+      name: orderId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SearchQuery:
+      name: q
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 120
+    SkuQuery:
+      name: sku
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 64
+    BarcodeQuery:
+      name: barcode
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 64
+    UnitQuery:
+      name: unit
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 32
+    CursorQuery:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+    LimitQuery:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    CreditStatusQuery:
+      name: status
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [current, overdue, blocked]
+  responses:
+    BadRequest:
+      description: The request is malformed or contains invalid query parameters.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: Request body validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: The requested resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: The request conflicts with current state.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimited:
+      description: Too many requests were made recently.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication is missing or invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: The authenticated user does not have permission to perform this operation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    PayloadTooLarge:
+      description: The uploaded evidence exceeds the configured size limit.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailable:
+      description: The API or all essential dependencies are unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION_ERROR
+        - BAD_REQUEST
+        - NOT_FOUND
+        - CONFLICT
+        - UNAUTHORIZED
+        - FORBIDDEN
+        - INTERNAL_ERROR
+        - PAYLOAD_TOO_LARGE
+        - SERVICE_UNAVAILABLE
+        - RATE_LIMITED
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, details]
+          properties:
+            code:
+              $ref: '#/components/schemas/ErrorCode'
+            message:
+              type: string
+              minLength: 1
+            details:
+              oneOf:
+                - type: object
+                  additionalProperties: true
+                  properties:
+                    retryAfterSeconds:
+                      type: integer
+                      minimum: 0
+                      nullable: true
+                      description: Suggested wait time before retrying, when known.
+                - type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+                - type: 'null'
+    Money:
+      type: string
+      pattern: '^[0-9]{1,13}(\.[0-9]{1,2})?$'
+      description: Decimal currency amount with at most 2 fractional digits, represented as a string.
+      examples: ['1650.00']
+    PositiveMoney:
+      type: string
+      pattern: '^(?=.*[1-9])[0-9]{1,13}(\.[0-9]{1,2})?$'
+      description: Positive decimal currency amount with at most 2 fractional digits.
+    Quantity:
+      type: string
+      pattern: '^-?[0-9]{1,8}(\.[0-9]{1,4})?$'
+      description: Decimal quantity with at most 4 fractional digits, represented as a string.
+      examples: ['1.2500']
+    PositiveQuantity:
+      type: string
+      pattern: '^(?=.*[1-9])[0-9]{1,8}(\.[0-9]{1,4})?$'
+      description: Positive decimal quantity with at most 4 fractional digits.
+    HealthResponse:
+      type: object
+      required: [status, services]
+      properties:
+        status:
+          type: string
+          enum: [healthy, degraded, unhealthy]
+        services:
+          type: object
+          additionalProperties:
+            type: string
+            enum: [healthy, degraded, unhealthy]
+    PriceTiers:
+      type: object
+      required: [retail, wholesale]
+      properties:
+        retail:
+          $ref: '#/components/schemas/Money'
+        wholesale:
+          $ref: '#/components/schemas/Money'
+    Product:
+      type: object
+      required: [productId, name, sku, unit, prices, stockStatus]
+      properties:
+        description:
+          type: string
+          maxLength: 4000
+        imageUrl:
+          type: string
+          maxLength: 1000
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        productId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sku:
+          type: string
+        barcode:
+          type: [string, 'null']
+        unit:
+          type: string
+        prices:
+          $ref: '#/components/schemas/PriceTiers'
+        stockStatus:
+          type: string
+          enum: [in_stock, reorder, out_of_stock]
+    Supplier:
+      type: object
+      required: [supplierId, name, phone, address, outstandingBalance]
+      properties:
+        totalPurchased:
+          $ref: '#/components/schemas/Money'
+        totalPaid:
+          $ref: '#/components/schemas/Money'
+        supplierId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        outstandingBalance:
+          type: string
+    StaffUser:
+      type: object
+      required: [userId, name, phone, phoneCountry, phoneVerified, email, emailVerified, role, isActive]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        phoneCountry:
+          type: string
+          pattern: '^[A-Z]{2}$'
+        phoneVerified:
+          type: boolean
+        email:
+          type: string
+        emailVerified:
+          type: boolean
+        role:
+          type: [string, "null"]
+          enum: [owner, cashier, inventory, procurement, accountant, customer, null]
+        isActive:
+          type: boolean
+    CreateProductRequest:
+      type: object
+      additionalProperties: false
+      required: [name, sku, unit, retailPrice, wholesalePrice, initialQuantity, reorderPoint]
+      properties:
+        description:
+          type: string
+          maxLength: 4000
+        imageUrl:
+          type: string
+          maxLength: 1000
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 64
+        barcode:
+          type: string
+          maxLength: 64
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 32
+        retailPrice:
+          $ref: '#/components/schemas/PositiveMoney'
+        wholesalePrice:
+          $ref: '#/components/schemas/PositiveMoney'
+        initialQuantity:
+          $ref: '#/components/schemas/Quantity'
+        reorderPoint:
+          $ref: '#/components/schemas/Quantity'
+    ProductPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        nextCursor:
+          type: [string, 'null']
+    InventoryItem:
+      type: object
+      required: [productId, sku, name, barcode, quantity, unit, reorderPoint]
+      properties:
+        description:
+          type: string
+        imageUrl:
+          type: string
+        productId:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        barcode:
+          type: [string, 'null']
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        unit:
+          type: string
+        reorderPoint:
+          $ref: '#/components/schemas/Quantity'
+    InventoryPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryItem'
+        nextCursor:
+          type: [string, 'null']
+    StockAdjustmentRequest:
+      type: object
+      additionalProperties: false
+      required: [quantity, unit, reason]
+      properties:
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 32
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    InventoryAdjustment:
+      type: object
+      required: [adjustmentId, quantity, reason, createdAt]
+      properties:
+        adjustmentId:
+          type: string
+          format: uuid
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    CreateCustomerRequest:
+      type: object
+      additionalProperties: false
+      required: [name, phone]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 32
+        email:
+          type: [string, 'null']
+          format: email
+          maxLength: 254
+    Customer:
+      type: object
+      required: [customerId, name, phone, accountType]
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: [string, 'null']
+          format: email
+        accountType:
+          type: string
+          enum: [retail, wholesale_pending, wholesale_verified]
+    WholesaleReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [businessDetails, evidence]
+      properties:
+        businessDetails:
+          type: object
+          additionalProperties: false
+          required: [businessName]
+          properties:
+            businessName:
+              type: string
+              minLength: 1
+              maxLength: 200
+            registrationNumber:
+              type: [string, 'null']
+              maxLength: 100
+            address:
+              type: [string, 'null']
+              maxLength: 500
+        evidence:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uuid
+    WholesaleReview:
+      type: object
+      required: [reviewId, status, submittedAt]
+      properties:
+        reviewId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        submittedAt:
+          type: string
+          format: date-time
+    CreateUploadRequest:
+      type: object
+      additionalProperties: false
+      required: [purpose, fileMetadata]
+      properties:
+        purpose:
+          type: string
+          enum: [cnic_evidence, payment_evidence]
+        fileMetadata:
+          type: object
+          additionalProperties: false
+          required: [fileName, contentType, sizeBytes]
+          properties:
+            fileName:
+              type: string
+              minLength: 1
+              maxLength: 255
+            contentType:
+              type: string
+              enum: [image/jpeg, image/png, application/pdf]
+            sizeBytes:
+              type: integer
+              minimum: 1
+    OrderItemRequest:
+      type: object
+      additionalProperties: false
+      required: [productId, quantity]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        quantity:
+          $ref: '#/components/schemas/PositiveQuantity'
+    CreateOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [customerId, items, paymentMethod]
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/OrderItemRequest'
+        paymentMethod:
+          type: string
+          enum: [cash, card, bank_transfer, credit]
+    Order:
+      type: object
+      required: [orderId, customerId, status, items, total, paymentStatus]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, confirmed, cancelled]
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderLine'
+        total:
+          $ref: '#/components/schemas/Money'
+        paymentStatus:
+          type: string
+          enum: [pending, paid, due]
+    OrderLine:
+      type: object
+      required: [productId, quantity, unitPrice, lineTotal]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        quantity:
+          $ref: '#/components/schemas/PositiveQuantity'
+        unitPrice:
+          $ref: '#/components/schemas/Money'
+        lineTotal:
+          $ref: '#/components/schemas/Money'
+    PaymentInput:
+      type: object
+      additionalProperties: false
+      required: [method]
+      properties:
+        method:
+          type: string
+          enum: [cash, card, bank_transfer, credit, easypaisa, jazzcash, raast]
+        amount:
+          $ref: '#/components/schemas/PositiveMoney'
+        reference:
+          type: [string, 'null']
+          maxLength: 160
+          description: Required for confirmed bank transfer payments.
+        cashReceived:
+          allOf:
+            - $ref: '#/components/schemas/Money'
+          description: Cash tendered, only for cash payments. Must cover the full sale total; change is calculated separately from net payment.
+    CreatePosSaleRequest:
+      type: object
+      additionalProperties: false
+      required: [items, payment]
+      properties:
+        customerId:
+          type: [string, 'null']
+          format: uuid
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/OrderItemRequest'
+        payment:
+          $ref: '#/components/schemas/PaymentInput'
+        expectedTotal:
+          allOf:
+            - $ref: '#/components/schemas/Money'
+          description: Expected cart total. A mismatch rejects the transaction so changed prices can be reviewed.
+    Sale:
+      type: object
+      required: [saleId, status, items, total]
+      properties:
+        saleId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [accepted, pending_payment]
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderLine'
+        total:
+          $ref: '#/components/schemas/Money'
+    Receipt:
+      type: object
+      required: [receiptNumber, issuedAt, total]
+      properties:
+        receiptNumber:
+          type: string
+        issuedAt:
+          type: string
+          format: date-time
+        total:
+          $ref: '#/components/schemas/Money'
+        customer:
+          type: string
+        payment:
+          type: string
+        paymentStatus:
+          type: string
+        reference:
+          type: [string, 'null']
+        cashReceived:
+          type: [string, 'null']
+        change:
+          type: [string, 'null']
+        items:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/OrderLine'
+              - type: object
+                properties:
+                  name:
+                    type: string
+                  sku:
+                    type: string
+                  unit:
+                    type: string
+    CreditStatement:
+      type: object
+      required: [account, totalDebits, totalCredits, ledgerBalance, reconciled, hasMore, entries]
+      properties:
+        account:
+          $ref: '#/components/schemas/CreditAccount'
+        totalDebits:
+          $ref: '#/components/schemas/Money'
+        totalCredits:
+          $ref: '#/components/schemas/Money'
+        ledgerBalance: {type: string}
+        reconciled: {type: boolean}
+        hasMore: {type: boolean}
+        entries:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [entryId, source, reference, debit, credit, balance, createdAt]
+            properties:
+              entryId: {type: string, format: uuid}
+              source: {type: string}
+              reference: {type: string}
+              debit: {type: string}
+              credit: {type: string}
+              balance: {type: string}
+              createdAt: {type: string, format: date-time}
+    CreditAccount:
+      type: object
+      required: [accountId, customerId, balance, creditLimit, status]
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+        balance:
+          $ref: '#/components/schemas/Money'
+        creditLimit:
+          $ref: '#/components/schemas/Money'
+        dueDate:
+          type: [string, 'null']
+          format: date
+        status:
+          type: string
+          enum: [current, overdue, blocked]
+    CreditAccountPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreditAccount'
+        nextCursor:
+          type: [string, 'null']
+    RecordCreditPaymentRequest:
+      type: object
+      additionalProperties: false
+      required: [amount, method]
+      properties:
+        amount:
+          $ref: '#/components/schemas/PositiveMoney'
+        method:
+          type: string
+          enum: [cash, bank_transfer, card, jazzcash]
+        reference:
+          type: [string, 'null']
+          maxLength: 160
+    CreditPayment:
+      type: object
+      required: [paymentId, amount, method, createdAt]
+      properties:
+        recordedBy:
+          type: [string, "null"]
+        paymentId:
+          type: string
+          format: uuid
+        amount:
+          $ref: '#/components/schemas/Money'
+        method:
+          type: string
+        reference:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+    CreditLimitRequest:
+      type: object
+      additionalProperties: false
+      required: [customerId, requestedLimit, evidenceIds]
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        requestedLimit:
+          $ref: '#/components/schemas/PositiveMoney'
+        evidenceIds:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uuid
+    CreditLimitRequestRecord:
+      type: object
+      required: [requestId, customerId, requestedLimit, status, submittedAt]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        requestedLimit:
+          $ref: '#/components/schemas/Money'
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        submittedAt:
+          type: string
+          format: date-time
+    RecoveryExport:
+      type: object
+      required: [exportId, customerId, daysPastDue, status, references]
+      properties:
+        exportId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+        daysPastDue:
+          type: integer
+          minimum: 30
+        status:
+          type: string
+          enum: [pending_review, reviewed, exported]
+        references:
+          type: array
+          items:
+            type: string
+    SyncOperation:
+      type: object
+      additionalProperties: false
+      required: [idempotencyKey, type, payload, occurredAt]
+      properties:
+        idempotencyKey:
+          type: string
+          format: uuid
+        type:
+          type: string
+          minLength: 1
+          maxLength: 64
+        payload:
+          type: object
+          additionalProperties: true
+        occurredAt:
+          type: string
+          format: date-time
+    SyncOperationsRequest:
+      type: object
+      additionalProperties: false
+      required: [clientId, operations]
+      properties:
+        clientId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        operations:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/SyncOperation'
+    SyncOperationResult:
+      type: object
+      required: [idempotencyKey, status, serverRecordId, conflictCode]
+      properties:
+        idempotencyKey:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [accepted, rejected]
+        serverRecordId:
+          type: [string, 'null']
+          format: uuid
+        conflictCode:
+          type: [string, 'null']
+          enum: [null, CONFLICT, VALIDATION_ERROR, FORBIDDEN]
+        message:
+          type: string
+          description: Actionable rejection reason.
+        receipt:
+          $ref: '#/components/schemas/Receipt'
+    SyncOperationsResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncOperationResult'
+    SyncChange:
+      type: object
+      required: [entityType, entityId, changeType, changedAt, data]
+      properties:
+        entityType:
+          type: string
+        entityId:
+          type: string
+          format: uuid
+        changeType:
+          type: string
+          enum: [created, updated, deleted]
+        changedAt:
+          type: string
+          format: date-time
+        data:
+          type: [object, 'null']
+          additionalProperties: true
+    SyncChangesResponse:
+      type: object
+      required: [changes, nextCursor]
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SyncChange'
+        nextCursor:
+          type: string
+          minLength: 1
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [name, phone, phoneCountry, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 32
+        phoneCountry:
+          type: string
+          pattern: '^[A-Z]{2}$'
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          format: password
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+          format: password
+    CurrentUser:
+      type: object
+      required: [userId, name, phone, phoneCountry, phoneVerified, email, emailVerified, roles]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        phone:
+          type: string
+        phoneCountry:
+          type: string
+          pattern: '^[A-Z]{2}$'
+        phoneVerified:
+          type: boolean
+        email:
+          type: string
+        emailVerified:
+          type: boolean
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [owner, cashier, inventory, procurement, accountant, customer]
+    ContactUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [name, email, phone, phoneCountry]
+      properties:
+        currentPassword:
+          type: string
+          maxLength: 128
+          writeOnly: true
+          description: Required when changing email or phone.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 32
+        phoneCountry:
+          type: string
+          pattern: '^[A-Z]{2}$'
+    EmptyRequest:
+      type: object
+      additionalProperties: false
+    VerificationCodeRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+    PasswordResetRequest:
+      type: object
+      additionalProperties: false
+      oneOf:
+        - required: [email]
+          not:
+            required: [phone]
+        - required: [phone]
+          not:
+            required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 32
+        phoneCountry:
+          type: string
+          pattern: '^[A-Z]{2}$'
+          default: PK
+    PasswordResetConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [code, newPassword]
+      oneOf:
+        - required: [email]
+          not:
+            required: [phone]
+        - required: [phone]
+          not:
+            required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 32
+        phoneCountry:
+          type: string
+          pattern: '^[A-Z]{2}$'
+          default: PK
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+          format: password
+    MessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    AuthSessionResponse:
+      type: object
+      required: [tokenType, expiresIn, user]
+      properties:
+        accessToken:
+          description: Returned for bearer clients only; omitted for X-Session-Mode cookie requests.
+          type: string
+          minLength: 1
+        tokenType:
+          type: string
+          enum: [Bearer, Session]
+        expiresIn:
+          type: integer
+          minimum: 1
+        user:
+          $ref: '#/components/schemas/CurrentUser'
+
+    UpdateProductRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 4000
+        imageUrl:
+          type: string
+          maxLength: 1000
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 64
+        barcode:
+          type: string
+          maxLength: 64
+        retailPrice:
+          $ref: '#/components/schemas/PositiveMoney'
+        wholesalePrice:
+          $ref: '#/components/schemas/PositiveMoney'
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+        expectedQuantity:
+          $ref: '#/components/schemas/Quantity'
+        reorderPoint:
+          $ref: '#/components/schemas/Quantity'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      description: Quantity changes require expectedQuantity and an audit reason. A stale quantity returns 409.

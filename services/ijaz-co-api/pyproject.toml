@@ -1,0 +1,69 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ijaz-co-api"
+version = "0.1.0"
+description = "Django REST business API for Ijaz & Co."
+requires-python = ">=3.13"
+dependencies = [
+    "certifi>=2026.10.18",
+    "urllib3>=2.8,<3.0",
+    "azure-identity>=1.19,<2.0",
+    "azure-storage-blob>=12.24,<13.0",
+    "argon2-cffi>=23.1,<26.0",
+    "Django>=5.2,<6.0",
+    "dj-database-url>=2.3,<3.0",
+    "djangorestframework>=3.16,<4.0",
+    "PyJWT[crypto]>=2.10,<3.0",
+    "phonenumbers>=9.0,<10.0",
+    "redis>=5.2,<7.0",
+    "structlog>=25.1,<26.0",
+    "psycopg[binary]>=3.2,<4.0",
+    "python-json-logger>=3.3,<4.0",
+    "PyYAML>=6.0,<7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-django>=4.9",
+    "ruff>=0.11",
+    "pip-audit>=2.9",
+]
+
+[project.scripts]
+ijaz-co-api = "config.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["apps*", "config*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+DJANGO_SETTINGS_MODULE = "config.test_settings"
+
+markers = [
+    "regression: retained checks against previously supported behavior",
+    "smoke: fast route readiness probes",
+    "security: authentication, authorization and adversarial input",
+    "unit: isolated validator and serializer checks",
+    "integration: API, persistence and middleware interactions",
+    "whitebox: direct checks of internal validation paths",
+    "graybox: public behavior checked with internal state or controlled dependencies",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+"apps/**/serializers.py" = ["N815"]
+"apps/**/migrations/*.py" = ["E501", "I001"]
+"apps/contracts/views/*.py" = ["N803"]

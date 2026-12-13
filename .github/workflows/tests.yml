@@ -1,0 +1,33 @@
+name: Tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/*/package-lock.json
+      - run: python -m pip install -e 'services/ijaz-co-api[dev]'
+      - run: npm ci --prefix services/ijaz-co-storefront
+      - run: npm ci --prefix services/ijaz-co-credit-worker
+      - run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: services/ijaz-co-storefront
+      - run: npm run check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-evidence
+          path: |
+            reports/testing/
+            !reports/testing/auth/
+            reports/security/current/
+          retention-days: 14

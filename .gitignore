@@ -1,0 +1,47 @@
+# Environment and local settings
+.env
+.env.*
+!.env.example
+**/local.settings.json
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Node.js and build output
+node_modules/
+**/node_modules/
+dist/
+coverage/
+.next/
+.next-verified-build/
+
+# IDE and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# The Azure Functions worker ships precompiled JavaScript.
+!services/ijaz-co-credit-worker/dist/
+!services/ijaz-co-credit-worker/dist/**
+
+# Reproducible test reports and compiler caches
+reports/testing/
+reports/receipts/
+reports/security/current/
+receipts/
+.azure/.preview-temp/
+.azure/
+.github/agents/
+reports/security/
+docs/design/ipos-web-pos.webp
+*.tsbuildinfo
+**/.next-*/

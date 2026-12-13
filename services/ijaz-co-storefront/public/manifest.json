@@ -1,0 +1,12 @@
+{
+  "name": "Ijaz & Co Trade Desk",
+  "short_name": "Ijaz & Co",
+  "description": "Retail and verified wholesale storefront, inventory and counter sales.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f4f0",
+  "theme_color": "#28564b",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

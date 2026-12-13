@@ -1,0 +1,27 @@
+{
+  "name": "ijaz-co-credit-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Azure Functions v4 daily credit follow-up workflow.",
+  "main": "dist/functions/*.js",
+  "scripts": {
+    "types:generate": "openapi-typescript ../../contracts/openapi/openapi.yaml -o src/contracts/openapi.d.ts",
+    "build": "npm run types:generate && tsc",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.7.2",
+    "@azure/identity": "^4.5.0",
+    "@azure/storage-blob": "^12.27.0",
+    "pg": "^8.16.0",
+    "pino": "^9.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "@types/pg": "^8.15.4",
+    "openapi-typescript": "^7.10.1",
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.0"
+  }
+}

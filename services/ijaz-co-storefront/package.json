@@ -1,0 +1,47 @@
+{
+  "name": "ijaz-co-storefront",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:system": "python ../../scripts/run_system_tests.py",
+    "typecheck": "tsc --noEmit",
+    "test:smoke": "python ../../scripts/run_system_tests.py --grep @smoke",
+    "test:e2e": "python ../../scripts/run_system_tests.py --grep @e2e",
+    "test:security": "python ../../scripts/run_system_tests.py --grep @security",
+    "test:usability": "python ../../scripts/run_system_tests.py --grep @usability",
+    "test:compatibility": "python ../../scripts/run_system_tests.py --grep @compatibility",
+    "test:performance": "python ../../scripts/run_system_tests.py --grep @performance",
+    "test:exploratory": "python ../../scripts/run_system_tests.py --grep @exploratory",
+    "test:regression": "python ../../scripts/run_system_tests.py --grep @regression"
+  },
+  "dependencies": {
+    "@fluentui/react-components": "^9.69.0",
+    "@fluentui/react-icons": "^2.0.306",
+    "framer-motion": "^12.26.1",
+    "libphonenumber-js": "^1.12.0",
+    "next": "^15.3.6",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.65.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.10",
+    "@types/node": "^22.15.30",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.6",
+    "jsdom": "^31.0.1",
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.0"
+  },
+  "overrides": {
+    "postcss": "^8.5.32"
+  }
+}

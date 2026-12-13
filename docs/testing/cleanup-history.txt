@@ -1,0 +1,22 @@
+Moved:
+inventory_management_system.md -> docs/architecture/blueprint.md
+SKILLS.md -> docs/security/implementation-guidelines.md
+ipos-web-pos.webp -> docs/design/ipos-web-pos.webp
+SYSTEM-REVIEW.md -> docs/reviews/system-review.md
+SECURITY-REVIEW.md -> docs/reviews/security-review.md
+FINANCIAL-REVIEW.md -> docs/reviews/financial-review.md
+CREDIT-REVIEW.md -> docs/reviews/credit-review.md
+api-runtime-audit-requirements.txt -> reports/security/baseline/api-runtime-audit-requirements.txt
+api-runtime-audit.json -> reports/security/baseline/api-runtime-audit.json
+python-audit.json -> reports/security/baseline/python-audit.json
+storefront-audit.json -> reports/security/baseline/storefront-audit.json
+worker-audit.json -> reports/security/baseline/worker-audit.json
+Removed reproducible caches:
+.pytest_cache
+.ruff_cache
+services/ijaz-co-api/.pytest_cache
+services/ijaz-co-api/.ruff_cache
+services/ijaz-co-api/__pycache__
+services/ijaz-co-storefront/.next-security-backup-20261110
+services/ijaz-co-storefront/.next-verified-build
+services/ijaz-co-storefront/tsconfig.tsbuildinfo

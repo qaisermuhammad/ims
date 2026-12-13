@@ -1,0 +1,30 @@
+{
+  "name": "ijaz-co",
+  "private": true,
+  "scripts": {
+    "build": "npm run build:storefront && npm run build:worker",
+    "build:storefront": "npm --prefix services/ijaz-co-storefront run build",
+    "build:worker": "npm --prefix services/ijaz-co-credit-worker run build",
+    "test:storefront": "npm --prefix services/ijaz-co-storefront test",
+    "test:worker": "npm --prefix services/ijaz-co-credit-worker test",
+    "test:api": "python -m pytest services/ijaz-co-api/tests",
+    "lint:api": "python -m ruff check services/ijaz-co-api",
+    "test": "npm run test:api && npm run test:storefront && npm run test:worker && npm run test:system",
+    "test:system": "npm --prefix services/ijaz-co-storefront run test:system",
+    "check": "python scripts/run_checks.py",
+    "test:postgres": "python scripts/run_postgres_tests.py",
+    "test:smoke": "npm --prefix services/ijaz-co-storefront run test:smoke",
+    "test:e2e": "npm --prefix services/ijaz-co-storefront run test:e2e",
+    "test:usability": "npm --prefix services/ijaz-co-storefront run test:usability",
+    "test:compatibility": "npm --prefix services/ijaz-co-storefront run test:compatibility",
+    "test:performance": "npm --prefix services/ijaz-co-storefront run test:performance",
+    "test:exploratory": "npm --prefix services/ijaz-co-storefront run test:exploratory",
+    "test:security": "python -m pytest services/ijaz-co-api/tests -m security -q && npm --prefix services/ijaz-co-storefront run test:security",
+    "test:regression": "npm run test:api && npm run test:storefront && npm run test:worker && npm --prefix services/ijaz-co-storefront run test:regression",
+    "test:whitebox": "python -m pytest services/ijaz-co-api/tests -m whitebox -q && npm --prefix services/ijaz-co-storefront run test:unit && npm run test:worker",
+    "test:graybox": "python -m pytest services/ijaz-co-api/tests -m graybox -q",
+    "test:blackbox": "python scripts/run_system_tests.py --grep @blackbox",
+    "audit": "python scripts/audit_dependencies.py",
+    "test:manual": "python scripts/run_manual_session.py"
+  }
+}
